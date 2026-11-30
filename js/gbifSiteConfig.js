@@ -8,6 +8,7 @@ export const siteNames = [
   ,'mval'
   ,'vtBirds'
   ,'vtFishes'
+  ,'vtHerps'
   ,'vtBees'
   ,'vtButterflies'
   ,'vtFungi'
