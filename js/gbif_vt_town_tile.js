@@ -1,5 +1,5 @@
-export const townsBasemap =
-{
+//Map style with Vermont town outlines. hostConfig is gbifDataConfig.js's, whose appUrls give the server's folders.
+export const townsBasemap = hostConfig => ({
   "version": 8,
   "name": "ESRI towns",
   "metadata": {
@@ -8,7 +8,7 @@ export const townsBasemap =
   "sources": {
     "outline": {
       "type": "geojson",
-      "data": "https://vtatlasoflife.org/val_www/leaflet/geojson/Polygon_VT_Town_Boundaries.geojson", //"towns.geojson"
+      "data": `${hostConfig.appUrls.leaflet}geojson/Polygon_VT_Town_Boundaries.geojson`,
     },
     "topo": {
       "type": "raster",
@@ -44,4 +44,4 @@ export const townsBasemap =
     }
   ],
   "id": "esri-towns"
-}
+});
