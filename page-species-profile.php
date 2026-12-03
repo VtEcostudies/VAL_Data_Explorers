@@ -32,6 +32,7 @@
 <script src="https://d3js.org/d3-scale-chromatic.v1.min.js"></script>
 <script src="https://<?php echo get_val_server_name(); ?>/VAL_Web_Utilities/js/moment.min.js"></script>
 <script src="https://<?php echo get_val_server_name(); ?>/VAL_Web_Utilities/js/purify.min.js"></script>
+<script src="<?php echo get_template_directory_uri(); ?>/VAL_Data_Explorers/js/localSiteConfig.js" type="module">/*THIS SCRIPT MUST COME FIRST: stores this site's own siteName for valSpeciesPage.js*/</script>
 <script src="https://<?php echo get_val_server_name(); ?>/VAL_Species_Page/js/valSpeciesPage.js" type="module"></script>
 
 <div id="speciesProfile" data-layout="wordpress"></div> <!-- filled by VAL_Species_Page/js/profileLayout.js -->

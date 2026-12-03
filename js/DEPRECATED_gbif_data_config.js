@@ -75,7 +75,7 @@ const config = {
     atlasPlace: 'Vermont',
     atlasName: 'Vermont Atlas of Life',
     atlasAbbrev: 'VAL',
-    helpDeskUrl: 'https://vtatlasoflife.freshdesk.com/support/tickets/new',
+    helpDeskUrl: 'https://val.vtecostudies.org/help/',
     thisUrl: thisUrl,
     hostUrl: hostUrl,
     exploreUrl: exploreUrl,
