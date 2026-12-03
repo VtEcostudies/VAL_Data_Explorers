@@ -29,7 +29,6 @@ published GBIF species checklist, then by an occurrence taxnomic scope.
 	</div>
 </section>
 
-<script src="https://<?php echo get_val_server_name(); ?>/VAL_Data_Explorers/js/freshworks.js" type="module"></script>
 <script src="https://<?php echo get_val_server_name(); ?>/VAL_Data_Explorers/js/gbif_data_widget.js" type="module"></script>
 
 <!-- This, combined with the gbif-data-widget, causes double scrollbars. Remove the footer until we can fix it. -->
