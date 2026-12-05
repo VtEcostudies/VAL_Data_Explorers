@@ -1,6 +1,6 @@
 import { siteConfig, siteNames } from './gbifSiteConfig.js'; //in html must declare this as module eg. <script type="module" src="js/gbif_data_config.js"></script>
 import { siteName, getSite } from '../../VAL_Web_Utilities/js/gbifDataConfig.js';
-import { speciesSearch, verbatimSpecies, iucnSpecies } from './gbif_species_search.js'; //NOTE: importing just a function includes the entire module
+import { speciesSearch, speciesSearchAll, verbatimSpecies, iucnSpecies } from './gbif_species_search.js'; //NOTE: importing just a function includes the entire module
 import { getStoredOccCnts, getAggOccCounts } from '../../VAL_Web_Utilities/js/gbifOccFacetCounts.js';
 import { fetchOccSimpleCountByKey, occCountForListTaxon } from '../../VAL_Web_Utilities/js/gbifOccSimpleCounts.js';
 import { getWikiPage } from '../../VAL_Web_Utilities/js/wikiPageData.js';
@@ -227,13 +227,23 @@ async function addTaxaByKeys(fCfg, tArr) {
   Promise.all(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
 }
 
-// Create table row for each array element, then fill row of cells
+// Create table row for each array element, then fill row of cells.
+// Each row makes its own GBIF requests (taxon, IUCN status, ...). A full checklist can be thousands of rows,
+// so rows are filled by a small pool of workers rather than all at once, which GBIF would rate-limit.
+const FILL_ROW_CONCURRENCY = 20;
 async function addTaxaFromArr(fCfg, sArr) {
-  sArr.forEach(async (objSpc, rowIdx) => {
-    let objRow = eleTbl.insertRow(-1);//add row to end;
-    let rowProm = fillRow(fCfg, objSpc, objRow, rowIdx);
-    gOccCnts.push(rowProm);
-  })
+  const jobs = sArr.map((objSpc, rowIdx) => ({objSpc, rowIdx, objRow: eleTbl.insertRow(-1)})); //add rows in order up front
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const {objSpc, objRow, rowIdx} = jobs[next++];
+      try {await fillRow(fCfg, objSpc, objRow, rowIdx);}
+      catch (err) {console.log('fillRow ERROR', objSpc.key, err);}
+    }
+  };
+  const pool = [];
+  for (let i = 0; i < Math.min(FILL_ROW_CONCURRENCY, jobs.length); i++) {pool.push(worker());}
+  gOccCnts.push(Promise.all(pool));
   Promise.all(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
 }
 
@@ -251,7 +261,10 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
 
   let cranks = {}; 
   if (taxn.remarks) {
-    let sranks = taxn.remarks.split('|')[1];
+    //The conservation block is the segment after the LAST '|'. Free-text remarks before it can contain '|' too
+    //(eg. repeated 'Accepted name per Index Fungorum...' notes), so split('|')[1] would grab free text instead.
+    let segs = taxn.remarks.split('|');
+    let sranks = segs.length > 1 && segs.at(-1).trim().startsWith('{') ? segs.at(-1).trim() : null;
     //console.log('cranks string', sranks, taxn);
     if (sranks) {
       var jsonStr = sranks
@@ -875,7 +888,7 @@ async function startUp(fCfg) {
     fCfg.dataConfig.columNames.canonicalName = 'Scientific Name';
     fCfg.dataConfig.rootRank = ['SPECIES'];
     fCfg.dataConfig.taxonomicStatus = ['ACCEPTED'];
-    fCfg.dataConfig.dataLimit = 500;
+    fCfg.dataConfig.dataLimit = 1000; //per-request page size; the embedded list fetches every page (see loadByQueryParams)
     fCfg.dataConfig.pageLength = 10;
   }
 
@@ -978,7 +991,13 @@ async function loadByQueryParams(fCfg=false, qParm, offset, limit, qField, other
     eleTbl.innerHTML = ""; //clear the table, but not thead
     addTableWait();
     //gOccCnts = getStoredOccCnts(fCfg);
-    let spcs = await speciesSearch(fCfg.dataConfig, qParm, offset, limit, qField, other);
+    let spcs;
+    if (embed) { //the embedded list searches client-side, so it needs the whole checklist, not one page of it
+      spcs = await speciesSearchAll(fCfg.dataConfig, qParm, qField, other, limit);
+      offset = 0; limit = spcs.results.length;
+    } else {
+      spcs = await speciesSearch(fCfg.dataConfig, qParm, offset, limit, qField, other);
+    }
     count = spcs.count;
     if (spcs.count) {
       await addTaxaFromArr(fCfg, spcs.results);

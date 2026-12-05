@@ -66,6 +66,27 @@ export async function speciesSearch(dataConfig, searchTerm="", offset=0, limit=2
   }
 }
 
+/*
+  Fetch every page of a species search and return one result shaped like speciesSearch's:
+  {count, results, endOfRecords}. GBIF serves at most 1000 records per request, so a checklist
+  larger than that (VT Fungi has 4,262 species) must be paged.
+*/
+export async function speciesSearchAll(dataConfig, searchTerm="", qField='', otherParms='', pageSize=1000) {
+  pageSize = Math.min(Math.max(Number(pageSize) || 1000, 1), 1000);
+  let all = {count: 0, results: [], endOfRecords: false};
+  let offset = 0;
+  do {
+    let page = await speciesSearch(dataConfig, searchTerm, offset, pageSize, qField, otherParms);
+    all.count = page.count;
+    all.query = all.query ?? page.query;
+    let rows = page.results ?? [];
+    all.results = all.results.concat(rows);
+    offset += pageSize;
+    all.endOfRecords = page.endOfRecords || !rows.length || offset >= page.count;
+  } while (!all.endOfRecords);
+  return all;
+}
+
 export async function verbatimSpecies(taxonKey) {
   let reqHost = gbifApi;
   let reqRoute = `/species/${taxonKey}/verbatim`;
