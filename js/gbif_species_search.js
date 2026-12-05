@@ -69,22 +69,48 @@ export async function speciesSearch(dataConfig, searchTerm="", offset=0, limit=2
 /*
   Fetch every page of a species search and return one result shaped like speciesSearch's:
   {count, results, endOfRecords}. GBIF serves at most 1000 records per request, so a checklist
-  larger than that (VT Fungi has 4,262 species) must be paged.
+  larger than that (VT Fungi has 4,262 species) must be paged. The first page gives the count;
+  the remaining pages are then fetched together rather than one after another.
 */
 export async function speciesSearchAll(dataConfig, searchTerm="", qField='', otherParms='', pageSize=1000) {
   pageSize = Math.min(Math.max(Number(pageSize) || 1000, 1), 1000);
-  let all = {count: 0, results: [], endOfRecords: false};
-  let offset = 0;
-  do {
-    let page = await speciesSearch(dataConfig, searchTerm, offset, pageSize, qField, otherParms);
-    all.count = page.count;
-    all.query = all.query ?? page.query;
-    let rows = page.results ?? [];
-    all.results = all.results.concat(rows);
-    offset += pageSize;
-    all.endOfRecords = page.endOfRecords || !rows.length || offset >= page.count;
-  } while (!all.endOfRecords);
+  let first = await speciesSearch(dataConfig, searchTerm, 0, pageSize, qField, otherParms);
+  let all = {count: first.count, query: first.query, results: first.results ?? [], endOfRecords: true};
+  let offsets = [];
+  for (let off = pageSize; off < (first.count ?? 0) && !first.endOfRecords; off += pageSize) {offsets.push(off);}
+  let pages = await Promise.all(offsets.map(off => speciesSearch(dataConfig, searchTerm, off, pageSize, qField, otherParms)));
+  for (const page of pages) {all.results = all.results.concat(page.results ?? []);}
   return all;
+}
+
+/*
+  Fetch a checklist dataset's name usages in bulk and return a Map of key => usage. The objects are the
+  same as /species/{key} returns, so a long list can look its rows up here instead of making one
+  request per row - that request is the only way to get a usage's remarks (conservation ranks), which
+  /species/search does not return.
+  /species?datasetKey= pages only reach the first 10,000 usages: requests past offset 10,000 hang
+  (an Elasticsearch result-window limit). Usages beyond that are simply missing from the Map, and
+  callers fall back to /species/{key} for them. Returns an empty Map on any failure.
+*/
+const USAGE_WINDOW = 10000;
+export async function datasetUsageMap(datasetKey) {
+  let map = new Map();
+  if (!datasetKey) {return map;}
+  try {
+    let cnt = await fetch(`${gbifApi}/species/search?datasetKey=${datasetKey}&limit=0`).then(r => r.json());
+    let total = Math.min(cnt.count ?? 0, USAGE_WINDOW);
+    let offsets = [];
+    for (let off = 0; off < total; off += 1000) {offsets.push(off);}
+    let pages = await Promise.all(offsets.map(off =>
+      //a page that stalls must not hold up the list - its rows fall back to /species/{key}
+      fetch(`${gbifApi}/species?datasetKey=${datasetKey}&offset=${off}&limit=${Math.min(1000, USAGE_WINDOW-off)}`, {signal: AbortSignal.timeout(30000)})
+        .then(r => r.ok ? r.json() : {results: []})
+        .catch(err => {console.log('datasetUsageMap page ERROR', off, err); return {results: []};})
+    ));
+    for (const page of pages) {for (const usage of page.results ?? []) {map.set(usage.key, usage);}}
+  } catch (err) {console.log('datasetUsageMap ERROR', err);}
+  console.log(`datasetUsageMap(${datasetKey}) loaded ${map.size} usages`);
+  return map;
 }
 
 export async function verbatimSpecies(taxonKey) {

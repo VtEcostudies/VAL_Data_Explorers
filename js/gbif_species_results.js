@@ -1,6 +1,6 @@
 import { siteConfig, siteNames } from './gbifSiteConfig.js'; //in html must declare this as module eg. <script type="module" src="js/gbif_data_config.js"></script>
 import { siteName, getSite } from '../../VAL_Web_Utilities/js/gbifDataConfig.js';
-import { speciesSearch, speciesSearchAll, verbatimSpecies, iucnSpecies } from './gbif_species_search.js'; //NOTE: importing just a function includes the entire module
+import { speciesSearch, speciesSearchAll, datasetUsageMap, verbatimSpecies, iucnSpecies } from './gbif_species_search.js'; //NOTE: importing just a function includes the entire module
 import { getStoredOccCnts, getAggOccCounts } from '../../VAL_Web_Utilities/js/gbifOccFacetCounts.js';
 import { fetchOccSimpleCountByKey, occCountForListTaxon } from '../../VAL_Web_Utilities/js/gbifOccSimpleCounts.js';
 import { getWikiPage } from '../../VAL_Web_Utilities/js/wikiPageData.js';
@@ -37,6 +37,7 @@ var downloadOccurrenceCounts = 0;
 var fileConfig = false; //this global pointer used after page is loaded for query updates by parameter (fyunction loadByQueryParams)
 
 var columnIds = {};
+var usageByKey = new Map(); //bulk-fetched name usages (see datasetUsageMap) so rows need not each fetch /species/{key}
 const nFmt = new Intl.NumberFormat(); //use this to format numbers by locale... automagically
 
 // get query params named 'taxonKey'
@@ -252,12 +253,15 @@ async function addTaxaFromArr(fCfg, sArr) {
 async function fillRow(fCfg, objSpc, objRow, rowIdx) {
   let key = objSpc.nubKey ? objSpc.nubKey : objSpc.key;
   //console.log('gbif_species_results=>fillRow=>listTaxon |', objSpc.key, '|', objSpc.canonicalName, '|');
-  let taxn = {};
-  try {taxn = await getGbifTaxonFromKey(objSpc.key);} //get taxonObj for species-list key to obtain its view of taxonomy
-  catch(err) {return;} //2024-11-1 GBIF returning duplciate keys for some VAL species checklists. Abort on those.
+  let taxn = usageByKey.get(objSpc.key); //bulk-fetched for long lists; otherwise one request per row
+  if (!taxn) {
+    try {taxn = await getGbifTaxonFromKey(objSpc.key);} //get taxonObj for species-list key to obtain its view of taxonomy
+    catch(err) {return;} //2024-11-1 GBIF returning duplciate keys for some VAL species checklists. Abort on those.
+  }
   let res = {}; let vern = [];
   if (objSpc.nubKey) {res = objSpc; vern = Promise.resolve(objSpc.vernacularNames);}
-  else {res = taxn; vern = getGbifVernacularsFromKey(objSpc.key); vern.catch(err => {console.log('getGbifVernacularsFromKey ERROR', err)});}
+  else if (columns.includes('vernacularNames')) {res = taxn; vern = getGbifVernacularsFromKey(objSpc.key); vern.catch(err => {console.log('getGbifVernacularsFromKey ERROR', err)});}
+  else {res = taxn; vern = Promise.resolve([]);} //vern is only read by the vernacularNames column
 
   let cranks = {}; 
   if (taxn.remarks) {
@@ -285,7 +289,7 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
   }
 
   //let verbatim = await verbatimSpecies(objSpc.key);
-  let iucn = {}; if (objSpc.nubKey) {iucn = await iucnSpecies(key);}
+  let iucn = {}; if (objSpc.nubKey && columns.includes('iucn')) {iucn = await iucnSpecies(key);} //only the iucn column reads it
 
   let name = res.canonicalName ? res.canonicalName : res.scientificName;
   if (typeof(res.rank) == 'undefined') {res.rank = parseNameToRank(name);}
@@ -995,7 +999,11 @@ async function loadByQueryParams(fCfg=false, qParm, offset, limit, qField, other
     //gOccCnts = getStoredOccCnts(fCfg);
     let spcs;
     if (embed) { //the embedded list searches client-side, so it needs the whole checklist, not one page of it
-      spcs = await speciesSearchAll(fCfg.dataConfig, qParm, qField, other, limit);
+      //Thousands of rows: fetch the dataset's usages in bulk alongside the search, so rows don't each fetch /species/{key}
+      [spcs, usageByKey] = await Promise.all([
+        speciesSearchAll(fCfg.dataConfig, qParm, qField, other, limit),
+        datasetUsageMap(fCfg.dataConfig.speciesDatasetKey)
+      ]);
       offset = 0; limit = spcs.results.length;
     } else {
       spcs = await speciesSearch(fCfg.dataConfig, qParm, offset, limit, qField, other);
