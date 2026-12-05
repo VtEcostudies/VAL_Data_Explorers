@@ -19,24 +19,18 @@ let storSite = await getStoredData('siteName', '', '');
 if (storSite) {siteName = storSite;}
 
 /*
-  Wordpress reserves the query parameter 'year' so we can't use it directly.
-  Instead, pass the param 'gbif-year'. Here we replace it with 'year' just
-  before invoking the OcurrenceSearch widget.
+  Links may pass the year filter as 'year' (e.g. ?year=2000,2020). On WordPress pages that works because
+  val-data-explorers-functions.php (VAL_WordPress_Explorers) stops WordPress from reading 'year' as a date filter.
+  Older links used 'gbif-year' to dodge that 404: rename it to 'year', which the widget reads, and drop
+  'gbif-year' so the address bar (and any link copied from it) carries only 'year'.
 */
 let url = new URL(location);
 let gbifYear = url.searchParams.get('gbif-year');
 if (gbifYear) {
-  if (history.replaceState) {
-    console.log(`gbif_data_widget | GBIF OccurrenceSearch RECEIVED queryParam 'gbif-year' | REPLACING WITH 'year'...`)
-    url.searchParams.set('year', gbifYear);
-    //url.searchParams.delete('gbif-year');
-    history.replaceState({}, "", url);  
-  } else {
-    let msg = `WEB BROWSER IS NOT HTML5 COMPATIBLE. CANNOT RELOAD PAGE CONTENTS REPLACING 'gbif-year' WITH 'year'.`
-    console.log(`gbif_data_widget | ${msg}`);
-    alert(msg);
-    //location.url = url;
-  }
+  console.log(`gbif_data_widget | GBIF OccurrenceSearch RECEIVED queryParam 'gbif-year' | REPLACING WITH 'year'`);
+  url.searchParams.set('year', gbifYear);
+  url.searchParams.delete('gbif-year');
+  history.replaceState({}, "", url);
 }
 let latitude = Number(url.searchParams.get('lat'));
 let longitude = Number(url.searchParams.get('lon'));
