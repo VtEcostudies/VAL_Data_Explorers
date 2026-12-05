@@ -259,8 +259,10 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
     catch(err) {return;} //2024-11-1 GBIF returning duplciate keys for some VAL species checklists. Abort on those.
   }
   let res = {}; let vern = [];
-  if (objSpc.nubKey) {res = objSpc; vern = Promise.resolve(objSpc.vernacularNames);}
-  else if (columns.includes('vernacularNames')) {res = taxn; vern = getGbifVernacularsFromKey(objSpc.key); vern.catch(err => {console.log('getGbifVernacularsFromKey ERROR', err)});}
+  //vern, inat and wiki below always resolve - to empty on failure - because the cells chain .then()s off them, and a
+  //rejection there would surface as an uncaught error for every taxon iNat or Wikipedia doesn't know.
+  if (objSpc.nubKey) {res = objSpc; vern = Promise.resolve(objSpc.vernacularNames ?? []);}
+  else if (columns.includes('vernacularNames')) {res = taxn; vern = getGbifVernacularsFromKey(objSpc.key).catch(err => {console.log('getGbifVernacularsFromKey ERROR', err); return [];});}
   else {res = taxn; vern = Promise.resolve([]);} //vern is only read by the vernacularNames column
 
   let cranks = {}; 
@@ -293,11 +295,11 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
 
   let name = res.canonicalName ? res.canonicalName : res.scientificName;
   if (typeof(res.rank) == 'undefined') {res.rank = parseNameToRank(name);}
-  let inat = new Promise(() => {});
-  let wiki = new Promise(() => {});
+  let inat = Promise.resolve({});
+  let wiki = Promise.resolve({});
   if (columns.includes('iconImage')) {
-    inat = getInatSpecies(name, res.rank, res.parent, getParentRank(res.rank)); inat.catch(err=> {console.log('getInatSpecies ERROR', err)});
-    wiki = getWikiPage(name); wiki.catch(err => {console.log('getWikiPage ERROR', err)});
+    inat = getInatSpecies(name, res.rank, res.parent, getParentRank(res.rank)).catch(err => {console.log('getInatSpecies no result', name, err?.message ?? err); return {};});
+    wiki = getWikiPage(name).catch(err => {console.log('getWikiPage no result', name, err?.message ?? err); return {};});
   }
   let occs = new Promise(() => {});
   if (columns.includes('occurrences')) {
