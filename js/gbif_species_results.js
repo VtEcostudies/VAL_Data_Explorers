@@ -499,7 +499,9 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
         colObj.innerHTML = cranks && cranks[colNam] ? ('null'==cranks[colNam] ? null : cranks[colNam]) : null;
         break;
       case 'sgcn':
-        colObj.innerHTML = cranks ? (cranks.sgcn ? 'SGCN' : null) : null;
+        //Show the SGCN value as published (tier codes like W/AN, or High/Medium/Low). Older checklists use 1 as a
+        //yes-flag (0 or empty for no), so a bare 1 still shows as 'SGCN'.
+        colObj.innerHTML = cranks && cranks.sgcn && 'null'!=cranks.sgcn ? (1==cranks.sgcn ? 'SGCN' : cranks.sgcn) : null;
         break;
       case 'iucn':
         colObj.innerHTML = iucn && iucn.code ? iucn.code : null;
