@@ -254,3 +254,11 @@ table.fixedHeader-floating .column-filter {
   margin: 0;
   padding: 4px 0;
 }
+/* Keep 'n entries per page' and 'Search: [ ]' each on one line; let the info text wrap instead */
+.dt-container .dt-layout-row.sticky-info .dt-length,
+.dt-container .dt-layout-row.sticky-info .dt-search {
+  white-space: nowrap;
+}
+.dt-container .dt-layout-row.sticky-info .dt-layout-start {
+  flex-wrap: nowrap;
+}

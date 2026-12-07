@@ -1081,9 +1081,10 @@ function columnSort() {
     let fixedHeader=objOther.fixedHeader ?? false; //sticky column header row
     let responsive=objOther.responsive ?? false; //Do not use. This doesn't work well. We handle responsive views in CSS.
     let options = {};
-    //with page info on, also show it above the table, eg. 'Showing 1 to 10 of 66 entries (filtered from 4,262 total entries)'
+    //with page info on, also show it above the table, eg. 'Showing 1 to 10 of 66 entries (filtered from 4,262 total entries)',
+    //on the same line as the entries-per-page drop-down and the search box, to keep the header short
     if (isTrue(info)) {
-      options.layout = {top2Start: 'pageLength', top2End: 'search', topStart: 'info', topEnd: null, bottomStart: 'info', bottomEnd: 'paging'};
+      options.layout = {topStart: ['pageLength', 'info'], topEnd: 'search', bottomStart: 'info', bottomEnd: 'paging'};
     }
     let filterRow = isTrue(searching) ? addFilterRow() : null; //must be in the header before the DataTable is built
     tableSort = tableSortHeavy(tableId, orderColumn, excludeColumnIds, columnDefs, pageLength, responsive, paging, searching, info, fixedHeader, options);
@@ -1093,8 +1094,8 @@ function columnSort() {
 }
 
 /*
-  Keep the top 'Showing 1 to 10 of 66 entries (filtered from...)' line on screen while scrolling, with
-  the fixed column header (and its filters) parked just below it. FixedHeader floats the column header
+  Keep the top line - entries per page, 'Showing 1 to 10 of 66 entries (filtered from...)', search - on
+  screen while scrolling, with the fixed column header (and its filters) parked just below it. FixedHeader floats the column header
   at headerOffset px from the top, so that offset tracks the info line's height, which can wrap.
 */
 let infoObserver = null;
