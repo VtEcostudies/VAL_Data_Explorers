@@ -227,3 +227,30 @@ table.fixedHeader-floating thead {
   content: '\A\00a0'; /* \A is newline, \00a0 is non-breaking space */
   white-space: pre; /* Preserves the newline */
 }
+/* Per-column filter row under the column headers (gbif_species_results.js fillFilterRow) */
+#species-table thead tr.column-filters td,
+table.fixedHeader-floating thead tr.column-filters td {
+  padding: 2px 4px 6px;
+}
+#species-table .column-filter,
+table.fixedHeader-floating .column-filter {
+  width: 100%;
+  min-width: 3.5em;
+  font-size: 0.85em;
+  font-weight: normal;
+  color: #000;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+
+/* Top 'Showing x to y of z entries' line stays visible while scrolling (gbif_species_results.js stickTopInfo) */
+.dt-container .dt-layout-row.sticky-info {
+  position: sticky;
+  top: 0;
+  z-index: 105; /* above the table body; FixedHeader's floating header sits just below this row */
+  background: #fff;
+  margin: 0;
+  padding: 4px 0;
+}

@@ -1080,6 +1080,96 @@ function columnSort() {
     let info=objOther.pageInfo ?? false;
     let fixedHeader=objOther.fixedHeader ?? false; //sticky column header row
     let responsive=objOther.responsive ?? false; //Do not use. This doesn't work well. We handle responsive views in CSS.
-    tableSort = tableSortHeavy(tableId, orderColumn, excludeColumnIds, columnDefs, pageLength, responsive, paging, searching, info, fixedHeader);
+    let options = {};
+    //with page info on, also show it above the table, eg. 'Showing 1 to 10 of 66 entries (filtered from 4,262 total entries)'
+    if (isTrue(info)) {
+      options.layout = {top2Start: 'pageLength', top2End: 'search', topStart: 'info', topEnd: null, bottomStart: 'info', bottomEnd: 'paging'};
+    }
+    let filterRow = isTrue(searching) ? addFilterRow() : null; //must be in the header before the DataTable is built
+    tableSort = tableSortHeavy(tableId, orderColumn, excludeColumnIds, columnDefs, pageLength, responsive, paging, searching, info, fixedHeader, options);
+    if (filterRow) {fillFilterRow(tableSort, filterRow);}
+    if (isTrue(info) && isTrue(fixedHeader)) {stickTopInfo(tableSort);}
+  });
+}
+
+/*
+  Keep the top 'Showing 1 to 10 of 66 entries (filtered from...)' line on screen while scrolling, with
+  the fixed column header (and its filters) parked just below it. FixedHeader floats the column header
+  at headerOffset px from the top, so that offset tracks the info line's height, which can wrap.
+*/
+let infoObserver = null;
+function stickTopInfo(dt) {
+  let info = dt.table().container().querySelector('.dt-info'); //the first one is the top one
+  let row = info?.closest('.dt-layout-row');
+  if (!row || !dt.fixedHeader) {return;}
+  row.classList.add('sticky-info');
+  infoObserver?.disconnect();
+  infoObserver = new ResizeObserver(() => {dt.fixedHeader.headerOffset(row.offsetHeight);});
+  infoObserver.observe(row);
+}
+
+function isTrue(val) {return 'true' == String(val).toLowerCase() || Number(val) > 0;}
+
+/*
+  Per-column filters: a second header row holding, for each column, a drop-down of that column's
+  values (when it has only a few, eg. SGCN W/AN) or a text box (eg. names). The search box above
+  the table matches across all columns; these match just their own column.
+*/
+const FILTER_SELECT_MAX = 60; //columns with up to this many distinct values get a drop-down, others a text box
+const FILTER_BLANK = '\u0000blank'; //drop-down value for 'cells with no value'
+const noFilterColumns = ['childTaxa','parentTaxa','iconImage','images'];
+function addFilterRow() {
+  let thead = eleTbl.tHead;
+  if (!thead) {return null;}
+  thead.querySelector('tr.column-filters')?.remove(); //columnSort can run again; start over
+  let row = thead.insertRow(-1);
+  row.classList.add('column-filters');
+  columns.forEach((name, idx) => {
+    let cell = row.insertCell(idx);
+    cell.setAttribute('data-dt-order', 'disable'); //clicking a filter must not sort the column
+  });
+  return row;
+}
+function cellText(html) {
+  html = String(html ?? '');
+  if (!/[<&]/.test(html)) {return html.trim();}
+  let div = document.createElement('div');
+  div.innerHTML = html;
+  return div.textContent.trim();
+}
+function escapeRegex(str) {return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');}
+function fillFilterRow(dt, row) {
+  columns.forEach((name, idx) => {
+    if (noFilterColumns.includes(name)) {return;}
+    let column = dt.column(idx);
+    let label = `Filter by ${cellText(columNames[name] ?? name)}`;
+    let values = new Set(); let blanks = false;
+    column.data().each(html => {let txt = cellText(html); if (txt) {values.add(txt);} else {blanks = true;}});
+    let ctl;
+    if (values.size <= FILTER_SELECT_MAX) {
+      ctl = document.createElement('select');
+      ctl.add(new Option('All', ''));
+      [...values].sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).forEach(val => ctl.add(new Option(val, val)));
+      if (blanks) {ctl.add(new Option('(blank)', FILTER_BLANK));}
+      ctl.addEventListener('change', () => {
+        let val = ctl.value;
+        let rgx = '' == val ? '' : (FILTER_BLANK == val ? '^\\s*$' : `^\\s*${escapeRegex(val)}\\s*$`);
+        column.search(rgx, true, false).draw(); //exact match: 'W' must not also match 'AN W'
+      });
+    } else {
+      ctl = document.createElement('input');
+      ctl.type = 'search';
+      ctl.placeholder = 'Filter';
+      let timer;
+      ctl.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {column.search(ctl.value).draw();}, 250);
+      });
+    }
+    ctl.classList.add('column-filter');
+    ctl.setAttribute('aria-label', label);
+    ctl.title = label;
+    ctl.addEventListener('click', e => e.stopPropagation()); //belt and braces with data-dt-order
+    row.cells[idx].appendChild(ctl);
   });
 }
