@@ -18,6 +18,8 @@ fileConfig.then(fileConfig => {
     console.log('gbif_auto_complete | siteName:', siteName);
     const speciesDatasetKey = fileConfig.dataConfig.speciesDatasetKey; //'0b1735ff-6a66-454b-8686-cae1cbc732a2';
     console.log('gbif_auto_complete | speciesDatasetKey:', speciesDatasetKey);
+    //a sub-atlas's speciesFilter adds higherTaxonKeys to its parent's checklist (see subAtlas in gbifDataConfig.js) - suggest only within them
+    const higherTaxonParms = (fileConfig.dataConfig.speciesFilter || '').split('&').filter(ele => ele.startsWith('higherTaxonKey=')).map(ele => `&${ele}`).join('');
 
     if (document.getElementById('occ_search')) {
         listenerInit('occ_search')
@@ -130,7 +132,7 @@ fileConfig.then(fileConfig => {
                 }
             };
             var api_url = "https://api.gbif.org/v1/species/suggest?q=" + input.value;
-            if (filterAtlasSpecies) {api_url = api_url + `&datasetKey=${speciesDatasetKey}&advanced=1`;}
+            if (filterAtlasSpecies) {api_url = api_url + `&datasetKey=${speciesDatasetKey}${higherTaxonParms}&advanced=1`;}
             if (document.getElementById('api_query')) {document.getElementById('api_query').innerHTML=api_url;}
             //console.log(`GBIF Species-suggest API query: ${api_url}`);
             window.gbifXHR.open("GET", api_url, true);

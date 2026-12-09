@@ -10,6 +10,7 @@ export const siteNames = [
   ,'vtFishes'
   ,'vtHerps'
   ,'vtBees'
+  ,'vtBumbleBees' //a sub-atlas of vtBees - see subAtlas in gbifDataConfig.js
   ,'vtButterflies'
   ,'vtFungi'
   ,'vtLadyBeetles'

@@ -45,6 +45,14 @@ export async function speciesSearch(dataConfig, searchTerm="", offset=0, limit=2
   let reqRoute = "/species/search";
   let reqQuery = searchTerm ? `?q=${searchTerm}&` : '?';
   let reqFilter = dataConfig.speciesFilter; //can be a species datasetKey, a list of taxa, or something else
+  /*
+    A sub-atlas's speciesFilter carries higherTaxonKeys (see subAtlas in gbifDataConfig.js). GBIF ORs repeated
+    higherTaxonKeys, so a drill-down's own higherTaxonKey would come back as the whole sub-atlas. A caller's
+    higherTaxonKey is always narrower, so it replaces the filter's.
+  */
+  if (otherParms.includes('higherTaxonKey=')) {
+    reqFilter = reqFilter.split('&').filter(ele => !ele.startsWith('higherTaxonKey=')).join('&');
+  }
   let reqQfield = `&qField=${qField}`; //compare the searchTerm to just this field (SCIENTIFIC, VERNACULAR, DESCRIPTION)
   let reqSize = `&offset=${offset}&limit=${limit}`;
   let url = reqHost+reqRoute+reqQuery+reqFilter+reqQfield+otherParms+reqSize;
