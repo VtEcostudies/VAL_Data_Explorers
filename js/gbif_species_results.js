@@ -443,6 +443,8 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
           if (occs.names) {title += `, ${occs.names.join(", ")}`};
           //A count can be genuinely unavailable when GBIF rate-limits us. Show that plainly.
           //nFmt.format would render NaN as "NaN" and null as "0" - one alarming, the other quietly wrong.
+          //No GBIF match for the taxon or any sub-taxon: its records can't be counted, and there's nothing to link to.
+          if (occs.noMatch) {colObj.innerHTML = `<span title="No GBIF match for ${name} or its sub-taxa, so its occurrences can't be counted">&mdash;</span>`; return;}
           let cnt = Number.isFinite(occs.total) ? nFmt.format(occs.total) : '&mdash;';
           if (!Number.isFinite(occs.total)) {title = `Occurrence count unavailable - GBIF declined the request. ${title}`;}
           colObj.innerHTML = `<a title="${title}" href="${exploreUrl}?siteName=${siteName}&${occs.search}&view=MAP">${cnt}</a>`;
@@ -486,6 +488,7 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
           let imgs = getAggOccCounts(fCfg, `taxonKey=${key}`, 'mediaType');
           gOccCnts.push(imgs);//This keeps column-sort waiting until all the stats are loaded
           occs.then(occs => {
+            if (occs.noMatch) {colObj.innerHTML = `<span title="No GBIF match for ${name} or its sub-taxa">&mdash;</span>`; return;}
             imgs.then(imgs => {
               let iCnt = imgs.objOcc.StillImage ? imgs.objOcc.StillImage : 0;
               colObj.innerHTML = `<a href="${exploreUrl}?siteName=${siteName}&${occs.search}&view=GALLERY">${nFmt.format(iCnt)}</a>`;
