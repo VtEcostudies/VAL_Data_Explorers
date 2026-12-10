@@ -53,6 +53,10 @@ var nFmt = new Intl.NumberFormat(); //use this to format numbers by locale... au
     wrong. Show an em-dash instead, so an absent number never reads as a real one.
 */
 const fmtCnt = n => Number.isFinite(n) ? nFmt.format(n) : '\u2014';
+//How many distinct values a facet holds. GBIF pages a facet only so far (see gbifOccQuery.js), so past that the
+//number is a floor, shown as such rather than as an exact count. A refused query (total null) holds only what the
+//other queries returned - a number too low to show - so it shows as unavailable.
+const fmtKeys = agg => Number.isFinite(agg.total) ? `${nFmt.format(Object.keys(agg.objOcc).length)}${false === agg.complete ? '+' : ''}` : '—';
 
 function occStats(fileConfig) {
   var elem = eleCountOccs;
@@ -74,7 +78,7 @@ function occSpeciesStats(fileConfig) {
   if (elem) {
     let spcs = getAggOccCounts(fileConfig, false, ['scientificName'], 'facetMincount=1&facetLimit=1199999');
     spcs.then(spcs => {
-      elem.innerHTML = nFmt.format(Object.keys(spcs.objOcc).length);
+      elem.innerHTML = fmtKeys(spcs);
     }).catch(err =>{
       elem.innerHTML = `<a title="${err.message}" href="${JSON.stringify(err.arrQry)}">(Error)</a>`;
     })
@@ -85,7 +89,7 @@ function occDatasetStats(fileConfig) {
   if (elem) {
     let dsts = getAggOccCounts(fileConfig, false, ['datasetKey'], 'facetMincount=1&facetLimit=1199999');
     dsts.then(dsts => {
-      elem.innerHTML = nFmt.format(Object.keys(dsts.objOcc).length);
+      elem.innerHTML = fmtKeys(dsts);
     }).catch(err =>{
       elem.innerHTML = `<a title="${err.message}" href="${JSON.stringify(err.arrQry)}">(Error)</a>`;
     })
@@ -108,7 +112,7 @@ function occPublisherStats(fileConfig) {
   if (elem) {
     let pbls = getAggOccCounts(fileConfig, false, ['publishingOrg'], 'facetMincount=1&facetLimit=1199999');
     pbls.then(pbls => {
-      elem.innerHTML = nFmt.format(Object.keys(pbls.objOcc).length);
+      elem.innerHTML = fmtKeys(pbls);
     }).catch(err =>{
       elem.innerHTML = `<a title="${err.message}" href="${JSON.stringify(err.arrQry)}">(Error)</a>`;
     })
@@ -161,7 +165,7 @@ async function contributorStats(fileConfig) {
   if (elem) {
     let ctrb = getAggOccCounts(fileConfig, false, ['recordedBy'], 'facetMincount=1&facetLimit=1199999');
     ctrb.then(ctrb => {
-      elem.innerHTML = nFmt.format(Object.keys(ctrb.objOcc).length);
+      elem.innerHTML = fmtKeys(ctrb);
     }).catch(err =>{
       elem.innerHTML = `<a title="${err.message}" href="${JSON.stringify(err.arrQry)}">(Error)</a>`;
     })
