@@ -225,7 +225,7 @@ async function addTaxaByKeys(fCfg, tArr) {
     gOccCnts.push(rowProm);
   }//)
   //await sleep(100); //addByKeys is too fast
-  Promise.all(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
+  Promise.allSettled(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
 }
 
 // Create table row for each array element, then fill row of cells.
@@ -245,7 +245,7 @@ async function addTaxaFromArr(fCfg, sArr) {
   const pool = [];
   for (let i = 0; i < Math.min(FILL_ROW_CONCURRENCY, jobs.length); i++) {pool.push(worker());}
   gOccCnts.push(Promise.all(pool));
-  Promise.all(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
+  Promise.allSettled(gOccCnts).then(() => {columnSort()}); //array of promises used by column sort to wait for all data before sorting
 }
 
 // Fill a row of cells for a taxon object retrieved from species search, or other. At minimum, objSpc
@@ -439,6 +439,7 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
       case 'occurrences':
         colObj.innerHTML = `<i class="fa fa-spinner fa-spin" style="font-size:18px"></i>`;
         occs.then(occs => {
+          sortValue(colObj, occs.noMatch ? null : occs.total);
           let title = `Occurrence Explorer: ${name}`;
           if (occs.names) {title += `, ${occs.names.join(", ")}`};
           //A count can be genuinely unavailable when GBIF rate-limits us. Show that plainly.
@@ -448,6 +449,9 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
           let cnt = Number.isFinite(occs.total) ? nFmt.format(occs.total) : '&mdash;';
           if (!Number.isFinite(occs.total)) {title = `Occurrence count unavailable - GBIF declined the request. ${title}`;}
           colObj.innerHTML = `<a title="${title}" href="${exploreUrl}?siteName=${siteName}&${occs.search}&view=MAP">${cnt}</a>`;
+        }).catch(err => { //a failed count must not leave a spinner, or a cell the column sort can't read
+          sortValue(colObj, null);
+          colObj.innerHTML = `<span title="Occurrence count unavailable: ${err?.message ?? err}">&mdash;</span>`;
         })
         break;
       case 'iconImage':
@@ -488,9 +492,10 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
           let imgs = getAggOccCounts(fCfg, `taxonKey=${key}`, 'mediaType');
           gOccCnts.push(imgs);//This keeps column-sort waiting until all the stats are loaded
           occs.then(occs => {
-            if (occs.noMatch) {colObj.innerHTML = `<span title="No GBIF match for ${name} or its sub-taxa">&mdash;</span>`; return;}
+            if (occs.noMatch) {sortValue(colObj, null); colObj.innerHTML = `<span title="No GBIF match for ${name} or its sub-taxa">&mdash;</span>`; return;}
             imgs.then(imgs => {
               let iCnt = imgs.objOcc.StillImage ? imgs.objOcc.StillImage : 0;
+              sortValue(colObj, iCnt);
               colObj.innerHTML = `<a href="${exploreUrl}?siteName=${siteName}&${occs.search}&view=GALLERY">${nFmt.format(iCnt)}</a>`;
             })
           })
@@ -1038,7 +1043,7 @@ async function loadByQueryParams(fCfg=false, qParm, offset, limit, qField, other
       if ('SCIENTIFIC'==qField || 'VERNACULAR'==qField) {eleLbl.innerHTML += ' name';}
       if (eleLb2) {eleLb2.innerHTML = eleLbl.innerHTML;}
     }
-    Promise.all(gOccCnts).then(() => {remTableWait()});
+    Promise.allSettled(gOccCnts).then(() => {remTableWait()});
   } catch (err) {
     putErrorOnScreen(err);
   }
@@ -1057,15 +1062,29 @@ async function loadByTaxonKeys(fCfg, tKeys) {
       })
       if (eleLb2) {eleLb2.innerHTML = eleLbl.innerHTML;}
     }
-    Promise.all(gOccCnts).then(() => {remTableWait()});
+    Promise.allSettled(gOccCnts).then(() => {remTableWait()});
   } catch (err) {
     putErrorOnScreen(err);
   }
 }
 
+/*
+  A count cell's sort value, for DataTables (data-order, read when columnSort builds the table): the number, or -1
+  for an em-dash (no GBIF match, or unavailable), so those sort below 0. Without it one em-dash in the column makes
+  DataTables sort it as text - '—' above every number, and '1,322' before '24' (seen 2026-12-10, once taxa with no
+  GBIF match showed an em-dash instead of 0).
+*/
+function sortValue(cell, n) {
+  cell.setAttribute('data-order', Number.isFinite(n) ? n : -1);
+}
+
+/*
+  Built once every row's counts have settled. allSettled, not all: one failed count used to leave the whole table
+  unsortable.
+*/
 let tableSort = false;
 function columnSort() {
-  Promise.all(gOccCnts).then(() => {
+  Promise.allSettled(gOccCnts).then(() => {
     if (tableSort) {
       tableSort.clear();
       tableSort.destroy();
