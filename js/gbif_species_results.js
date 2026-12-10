@@ -277,7 +277,7 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
         .replace(/(\w+):/g, '"$1":')           // Quote property names
         .replace(/:,/g, ':"",')                 // Handle empty values before comma
         .replace(/:}/g, ':""}')                 // Handle empty values before closing brace
-        .replace(/:([A-Za-z][\w?]*)/g, ':"$1"'); // Quote string values      //console.log('cranks', sranks);
+        .replace(/:([A-Za-z][^,}]*)/g, ':"$1"'); // Quote string values, up to the next , or } so a value with a space (eg. sgcnPriority:Watch List) stays whole
       try {
         cranks = JSON.parse(jsonStr);
         cranks = cranks.conservation_status;
@@ -505,9 +505,10 @@ async function fillRow(fCfg, objSpc, objRow, rowIdx) {
         colObj.innerHTML = cranks && cranks[colNam] ? ('null'==cranks[colNam] ? null : cranks[colNam]) : null;
         break;
       case 'sgcn':
-        //Show the SGCN value as published (tier codes like W/AN, or High/Medium/Low). Older checklists use 1 as a
-        //yes-flag (0 or empty for no), so a bare 1 still shows as 'SGCN'.
-        colObj.innerHTML = cranks && cranks.sgcn && 'null'!=cranks.sgcn ? (1==cranks.sgcn ? 'SGCN' : cranks.sgcn) : null;
+        //Show the SGCN level when the checklist gives one: sgcnPriority (eg. High/Medium/Low, as in VT Bees), or a
+        //tier code in sgcn itself (eg. W/AN). Otherwise sgcn is a yes-flag (1, or 0/empty for no), shown as 'SGCN'.
+        if (cranks && cranks.sgcnPriority && 'null'!=cranks.sgcnPriority) {colObj.innerHTML = cranks.sgcnPriority;}
+        else {colObj.innerHTML = cranks && cranks.sgcn && 'null'!=cranks.sgcn ? (1==cranks.sgcn ? 'SGCN' : cranks.sgcn) : null;}
         break;
       case 'iucn':
         colObj.innerHTML = iucn && iucn.code ? iucn.code : null;
