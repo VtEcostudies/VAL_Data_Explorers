@@ -101,7 +101,8 @@ function occImageStats(fileConfig) {
     let imgs = getAggOccCounts(fileConfig, false, ['mediaType'], 'facetMincount=1&facetLimit=1199999');
     imgs.then(imgs => {
       console.log(`gbif_data_stats.js=>occImageStats=>getAccOccCounts('mediaType')`, imgs);
-      elem.innerHTML = fmtCnt(imgs.objOcc.StillImage);
+      //A refused query (total null) leaves objOcc holding only the other queries' images - too few to show.
+      elem.innerHTML = Number.isFinite(imgs.total) ? fmtCnt(imgs.objOcc.StillImage ?? 0) : '\u2014';
     }).catch(err =>{
       elem.innerHTML = `<a title="${err.message}" href="${JSON.stringify(err.arrQry)}">(Error)</a>`;
     })
